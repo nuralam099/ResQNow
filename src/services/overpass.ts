@@ -1,7 +1,7 @@
 // services/overpass.ts
 
 export type Place = {
-  id: number;
+  id: string; // "node-123" / "way-456" — OSM এ type ভেদে id এক হতে পারে, তাই type সহ
   name: string;
   phone: string;
   latitude: number;
@@ -38,48 +38,64 @@ export const calculateDistance = (
   return R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a));
 };
 
-// timeout সহ fetch
-const fetchWithTimeout = async (url: string, options: RequestInit) => {
-  const controller = new AbortController();
+// একটা সার্ভারে অনুরোধ পাঠায় (timeout সহ); ব্যর্থ হলে error throw করে
+const requestServer = async (
+  server: string,
+  query: string,
+  controller: AbortController
+) => {
   const timer = setTimeout(() => controller.abort(), REQUEST_TIMEOUT_MS);
   try {
-    return await fetch(url, { ...options, signal: controller.signal });
+    const response = await fetch(server, {
+      method: "POST",
+      headers: { "Content-Type": "application/x-www-form-urlencoded" },
+      body: "data=" + encodeURIComponent(query),
+      signal: controller.signal,
+    });
+
+    if (!response.ok) {
+      throw new Error(`Server ${server} failed: ${response.status}`);
+    }
+
+    const data = await response.json();
+
+    // সার্ভার ব্যস্ত থাকলে 200 দিয়েও খালি/এরর রেসপন্স দিতে পারে
+    if (!data || !Array.isArray(data.elements)) {
+      throw new Error(`Bad response from ${server}`);
+    }
+
+    return data;
   } finally {
     clearTimeout(timer);
   }
 };
 
-// সার্ভার এক এক করে চেষ্টা করে, প্রথম সফল রেসপন্স ফেরত দেয়
+// একদল সার্ভারে একসঙ্গে পাঠায়, প্রথম সফল রেসপন্স নেয়, বাকিগুলো বাতিল করে
+const raceServers = async (servers: string[], query: string) => {
+  const controllers = servers.map(() => new AbortController());
+  try {
+    return await Promise.any(
+      servers.map((server, i) => requestServer(server, query, controllers[i]))
+    );
+  } finally {
+    controllers.forEach((c) => c.abort());
+  }
+};
+
+// প্রথমে ১ম ও ২য় সার্ভারে একসঙ্গে, ব্যর্থ হলে ৩য় ও ৪র্থে একসঙ্গে চেষ্টা করে
 export const fetchOverpass = async (query: string) => {
-  for (const server of OVERPASS_SERVERS) {
+  const groups = [OVERPASS_SERVERS.slice(0, 2), OVERPASS_SERVERS.slice(2)];
+
+  for (const group of groups) {
     try {
-      const response = await fetchWithTimeout(server, {
-        method: "POST",
-        headers: { "Content-Type": "application/x-www-form-urlencoded" },
-        body: "data=" + encodeURIComponent(query),
-      });
-
-      if (!response.ok) {
-        console.log("Server failed:", server, response.status);
-        continue;
-      }
-
-      const data = await response.json();
-
-      // সার্ভার ব্যস্ত থাকলে 200 দিয়েও খালি/এরর রেসপন্স দিতে পারে
-      if (!data || !Array.isArray(data.elements)) {
-        console.log("Bad response from:", server);
-        continue;
-      }
-
-      return data;
+      return await raceServers(group, query);
     } catch (error) {
-      console.log("Server unavailable:", server, error);
+      console.log("Server group failed:", group, error);
     }
   }
 
   throw new Error(
-    "ইন্টারনেট ধীর বা সার্ভার বন্ধ। একটু পরে আবার চেষ্টা করুন।"
+    "Slow internet or servers are unavailable. Please try again shortly."
   );
 };
 
@@ -111,7 +127,7 @@ export const searchNearby = async (
       if (lat == null || lon == null) return null;
 
       return {
-        id: item.id,
+        id: `${item.type}-${item.id}`,
         name:
           item.tags?.["name:bn"] ||
           item.tags?.name ||

@@ -1,15 +1,15 @@
 // components/ResultsModal.tsx
 import {
-    ActivityIndicator,
-    Alert,
-    FlatList,
-    Linking,
-    Modal,
-    Pressable,
-    SafeAreaView,
-    StyleSheet,
-    Text,
-    View,
+  ActivityIndicator,
+  Alert,
+  FlatList,
+  Linking,
+  Modal,
+  Pressable,
+  SafeAreaView,
+  StyleSheet,
+  Text,
+  View,
 } from "react-native";
 import { NO_PHONE, Place } from "../services/overpass";
 
@@ -119,7 +119,10 @@ export default function ResultsModal({
                 <View
                   style={[
                     styles.card,
-                    index === 0 && { borderColor: "#1F9D55", borderWidth: 1.5 },
+                    index === 0 && {
+                      borderColor: "#167D8D",
+                      borderWidth: 1.5,
+                    },
                   ]}
                 >
                   {index === 0 && (
@@ -145,7 +148,8 @@ export default function ResultsModal({
                     <Pressable
                       style={[
                         styles.actionBtn,
-                        { backgroundColor: hasPhone ? "#2878D0" : "#B8C2D0" },
+                        // পরিবর্তন: ফোন না থাকলে গাঢ় ধূসর, যাতে সাদা লেখা পড়া যায়
+                        { backgroundColor: hasPhone ? "#167D8D" : "#7B8794" },
                       ]}
                       onPress={() => callPlace(item)}
                     >
@@ -153,7 +157,10 @@ export default function ResultsModal({
                     </Pressable>
 
                     <Pressable
-                      style={[styles.actionBtn, { backgroundColor: "#1F9D55" }]}
+                      style={[
+                        styles.actionBtn,
+                        { backgroundColor: "#102A43" },
+                      ]}
                       onPress={() => openDirections(item)}
                     >
                       <Text style={styles.actionText}>🧭 Directions</Text>
@@ -170,14 +177,17 @@ export default function ResultsModal({
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, backgroundColor: "#F5F8FF" },
+  container: {
+    flex: 1,
+    backgroundColor: "#EAF4F4",
+  },
 
   header: {
     flexDirection: "row",
     alignItems: "center",
     padding: 20,
     borderBottomWidth: 1,
-    borderBottomColor: "#E8EEF6",
+    borderBottomColor: "#D9E7E7",
     backgroundColor: "#FFFFFF",
   },
   headerIcon: {
@@ -187,17 +197,30 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  title: { fontSize: 18, fontWeight: "bold", color: "#173B70" },
-  subtitle: { fontSize: 12, color: "#71809A", marginTop: 3 },
+  title: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#102A43",
+  },
+  // পরিবর্তন: গাঢ় রং
+  subtitle: {
+    fontSize: 12,
+    color: "#486581",
+    marginTop: 3,
+  },
   closeBtn: {
     width: 38,
     height: 38,
     borderRadius: 12,
-    backgroundColor: "#EAF2FF",
+    backgroundColor: "#DDF1F0",
     justifyContent: "center",
     alignItems: "center",
   },
-  closeText: { fontSize: 16, fontWeight: "bold", color: "#2878D0" },
+  closeText: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#167D8D",
+  },
 
   center: {
     flex: 1,
@@ -205,9 +228,10 @@ const styles = StyleSheet.create({
     alignItems: "center",
     paddingHorizontal: 30,
   },
+  // পরিবর্তন: গাঢ় রং
   centerText: {
     fontSize: 14,
-    color: "#71809A",
+    color: "#486581",
     textAlign: "center",
     marginTop: 14,
     lineHeight: 21,
@@ -218,7 +242,11 @@ const styles = StyleSheet.create({
     paddingHorizontal: 28,
     borderRadius: 12,
   },
-  retryText: { color: "#fff", fontWeight: "bold", fontSize: 14 },
+  retryText: {
+    color: "#FFFFFF",
+    fontWeight: "bold",
+    fontSize: 14,
+  },
 
   card: {
     backgroundColor: "#FFFFFF",
@@ -226,16 +254,16 @@ const styles = StyleSheet.create({
     borderRadius: 18,
     marginBottom: 14,
     borderWidth: 1,
-    borderColor: "#E8EEF6",
+    borderColor: "#D9E7E7",
     elevation: 3,
-    shadowColor: "#173B70",
+    shadowColor: "#102A43",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.07,
     shadowRadius: 8,
   },
   nearestTag: {
     alignSelf: "flex-start",
-    backgroundColor: "#E3F5EA",
+    backgroundColor: "#DDF1F0",
     paddingHorizontal: 9,
     paddingVertical: 4,
     borderRadius: 6,
@@ -244,27 +272,52 @@ const styles = StyleSheet.create({
   nearestText: {
     fontSize: 10,
     fontWeight: "bold",
-    color: "#1F9D55",
+    color: "#167D8D",
     letterSpacing: 1,
   },
-  name: { fontSize: 16, fontWeight: "bold", color: "#173B70", lineHeight: 22 },
-  metaRow: { marginTop: 10 },
+  name: {
+    fontSize: 16,
+    fontWeight: "bold",
+    color: "#102A43",
+    lineHeight: 22,
+  },
+  metaRow: {
+    marginTop: 10,
+  },
   badge: {
     alignSelf: "flex-start",
-    backgroundColor: "#F0F5FC",
+    backgroundColor: "#EFF7F6",
     paddingHorizontal: 10,
     paddingVertical: 6,
     borderRadius: 8,
   },
-  badgeText: { fontSize: 12, color: "#637895", fontWeight: "600" },
-  phone: { fontSize: 13, color: "#2878D0", marginTop: 10, fontWeight: "600" },
+  // পরিবর্তন: গাঢ় রং
+  badgeText: {
+    fontSize: 12,
+    color: "#486581",
+    fontWeight: "600",
+  },
+  phone: {
+    fontSize: 13,
+    color: "#167D8D",
+    marginTop: 10,
+    fontWeight: "600",
+  },
 
-  actionRow: { flexDirection: "row", gap: 10, marginTop: 14 },
+  actionRow: {
+    flexDirection: "row",
+    gap: 10,
+    marginTop: 14,
+  },
   actionBtn: {
     flex: 1,
     paddingVertical: 11,
     borderRadius: 12,
     alignItems: "center",
   },
-  actionText: { color: "#fff", fontSize: 13, fontWeight: "bold" },
+  actionText: {
+    color: "#FFFFFF",
+    fontSize: 13,
+    fontWeight: "bold",
+  },
 });
