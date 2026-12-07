@@ -4,6 +4,7 @@ import * as Location from "expo-location";
 import { useRef, useState } from "react";
 import {
   Alert,
+  Linking,
   Pressable,
   ScrollView,
   StatusBar,
@@ -11,6 +12,9 @@ import {
   Text,
   View,
 } from "react-native";
+
+// তিনটা সার্ভিসের জন্য একই রং (অ্যাপের প্রাইমারি টিল)
+const SERVICE_COLOR = "#167D8D";
 
 const services = [
   {
@@ -20,7 +24,7 @@ const services = [
     amenity: "hospital",
     radius: 5000,
     icon: "🏥",
-    color: "#E53945",
+    color: SERVICE_COLOR,
     description: "Find nearby hospitals",
   },
   {
@@ -30,7 +34,7 @@ const services = [
     amenity: "police",
     radius: 5000,
     icon: "👮",
-    color: "#2878D0",
+    color: SERVICE_COLOR,
     description: "Find nearby police stations",
   },
   {
@@ -40,7 +44,7 @@ const services = [
     amenity: "fire_station",
     radius: 10000,
     icon: "🚒",
-    color: "#F28C28",
+    color: SERVICE_COLOR,
     description: "Find nearby fire stations",
   },
 ];
@@ -80,12 +84,8 @@ export default function HomeScreen() {
         accuracy: Location.Accuracy.Balanced,
       });
 
+      // সফল হলে আলাদা Alert লাগে না, কার্ডেই "Location Detected ✓" দেখায়
       setLocation(currentLocation.coords);
-
-      Alert.alert(
-        "Location Detected!",
-        `Latitude: ${currentLocation.coords.latitude}\nLongitude: ${currentLocation.coords.longitude}`
-      );
     } catch (error) {
       Alert.alert(
         "Location Error",
@@ -101,7 +101,13 @@ export default function HomeScreen() {
     if (!location) {
       Alert.alert(
         "Location Required",
-        "Please detect your current location first."
+        "Your current location is not detected. Please turn on your phone's Location/GPS and tap 'Detect Your Location' first.",
+        [
+          {
+            text: "OK",
+            style: "default",
+          },
+        ]
       );
       return;
     }
@@ -139,14 +145,48 @@ export default function HomeScreen() {
     }
   };
 
-  const handleServicePress = (service: Service) => {
-    setSelectedService(service.id);
-    runSearch(service);
+  // এক ট্যাপে জাতীয় জরুরি সেবা ৯৯৯ এ কল (ইন্টারনেট ছাড়াও কাজ করে)
+  const callEmergency = () => {
+    Linking.openURL("tel:999").catch(() =>
+      Alert.alert("Call Error", "Unable to open the phone dialer.")
+    );
+  };
+
+  const handleServicePress = async (service: Service) => {
+    try {
+      // Check whether GPS is enabled
+      const locationEnabled = await Location.hasServicesEnabledAsync();
+
+      if (!locationEnabled) {
+        Alert.alert(
+          "Location Required",
+          "Please turn on your phone's Location/GPS first. Then detect your current location to find nearby emergency services."
+        );
+        return;
+      }
+
+      // Check whether location has been detected
+      if (!location) {
+        Alert.alert(
+          "Location Not Detected",
+          "Please tap 'Detect Your Location' first."
+        );
+        return;
+      }
+
+      setSelectedService(service.id);
+      runSearch(service);
+    } catch (error) {
+      Alert.alert(
+        "Location Error",
+        "Unable to check your location. Please try again."
+      );
+    }
   };
 
   return (
     <View style={styles.container}>
-      <StatusBar backgroundColor="#F5F8FF" barStyle="dark-content" />
+      <StatusBar backgroundColor="#EAF4F4" barStyle="dark-content" />
 
       <ScrollView showsVerticalScrollIndicator={false}>
         {/* Header */}
@@ -167,11 +207,11 @@ export default function HomeScreen() {
 
         {/* Welcome Section */}
         <View style={styles.welcomeSection}>
-          <Text style={styles.welcomeBadge}>YOUR SAFETY MATTERS</Text>
+          <Text style={styles.welcomeBadge}>HERE TO HELP</Text>
 
           <Text style={styles.welcomeTitle}>
             Find Emergency{"\n"}
-            <Text style={{ color: "#2878D0" }}>Services Near You</Text>
+            <Text style={{ color: "#167D8D" }}>Services Near You</Text>
           </Text>
 
           <Text style={styles.welcomeDescription}>
@@ -180,9 +220,30 @@ export default function HomeScreen() {
           </Text>
         </View>
 
+        {/* 999 Emergency Call */}
+        <Pressable
+          style={styles.callCard}
+          onPress={callEmergency}
+          accessibilityRole="button"
+          accessibilityLabel="Call 999 national emergency service"
+        >
+          <View style={styles.callIcon}>
+            <Text style={{ fontSize: 26 }}>📞</Text>
+          </View>
+
+          <View style={styles.callText}>
+            <Text style={styles.callTitle}>Call 999</Text>
+            <Text style={styles.callDescription}>
+              National emergency helpline. Tap to call now.
+            </Text>
+          </View>
+
+          <Text style={styles.callArrow}>→</Text>
+        </Pressable>
+
         {/* Location Card */}
         <Pressable
-          style={styles.locationCard}
+          style={[styles.locationCard, { marginTop: 14 }]}
           onPress={handleLocationPress}
           disabled={isLocating}
         >
@@ -220,36 +281,45 @@ export default function HomeScreen() {
           </Text>
         </View>
 
-        {services.map((service) => (
-          <Pressable
-            key={service.id}
-            style={[
-              styles.serviceCard,
-              selectedService === service.id && styles.selectedCard,
-            ]}
-            onPress={() => handleServicePress(service)}
-          >
-            <View
+        {services.map((service) => {
+          const isSelected = selectedService === service.id;
+
+          return (
+            <Pressable
+              key={service.id}
               style={[
-                styles.serviceIcon,
-                { backgroundColor: service.color + "18" },
+                styles.serviceCard,
+                isSelected && styles.selectedCard,
+                // সিলেক্ট করলে ওই সার্ভিসের নিজের রং বর্ডার ও হালকা ব্যাকগ্রাউন্ডে দেখাবে
+                isSelected && {
+                  borderColor: service.color,
+                  backgroundColor: service.color + "12",
+                },
               ]}
+              onPress={() => handleServicePress(service)}
             >
-              <Text style={styles.serviceEmoji}>{service.icon}</Text>
-            </View>
+              <View
+                style={[
+                  styles.serviceIcon,
+                  { backgroundColor: service.color + "18" },
+                ]}
+              >
+                <Text style={styles.serviceEmoji}>{service.icon}</Text>
+              </View>
 
-            <View style={styles.serviceInfo}>
-              <Text style={styles.serviceName}>{service.name}</Text>
-              <Text style={styles.serviceDescription}>
-                {service.description}
-              </Text>
-            </View>
+              <View style={styles.serviceInfo}>
+                <Text style={styles.serviceName}>{service.name}</Text>
+                <Text style={styles.serviceDescription}>
+                  {service.description}
+                </Text>
+              </View>
 
-            <View style={styles.serviceArrowBox}>
-              <Text style={styles.serviceArrow}>›</Text>
-            </View>
-          </Pressable>
-        ))}
+              <View style={styles.serviceArrowBox}>
+                <Text style={styles.serviceArrow}>›</Text>
+              </View>
+            </Pressable>
+          );
+        })}
 
         {/* Emergency Notice */}
         <View style={styles.noticeCard}>
@@ -276,7 +346,7 @@ export default function HomeScreen() {
         onRetry={() => selected && runSearch(selected)}
         title={selected?.label ?? ""}
         icon={selected?.icon ?? ""}
-        color={selected?.color ?? "#2878D0"}
+        color={selected?.color ?? SERVICE_COLOR}
         isSearching={isSearching}
         error={searchError}
         places={nearbyPlaces}
@@ -288,7 +358,7 @@ export default function HomeScreen() {
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: "#F5F8FF",
+    backgroundColor: "#EAF4F4",
   },
 
   header: {
@@ -303,7 +373,7 @@ const styles = StyleSheet.create({
     width: 55,
     height: 55,
     borderRadius: 16,
-    backgroundColor: "#DCE9FF",
+    backgroundColor: "#FDE8EA",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -320,25 +390,26 @@ const styles = StyleSheet.create({
   appName: {
     fontSize: 21,
     fontWeight: "bold",
-    color: "#173B70",
+    color: "#102A43",
   },
 
+  // পরিবর্তন: গাঢ় রং
   tagline: {
     fontSize: 10,
-    color: "#71829B",
+    color: "#486581",
     marginTop: 4,
     letterSpacing: 1,
   },
 
   headerBadge: {
-    backgroundColor: "#E4EEFF",
+    backgroundColor: "#DDF1F0",
     paddingHorizontal: 12,
     paddingVertical: 8,
     borderRadius: 10,
   },
 
   headerBadgeText: {
-    color: "#2878D0",
+    color: "#167D8D",
     fontSize: 12,
     fontWeight: "bold",
   },
@@ -350,7 +421,7 @@ const styles = StyleSheet.create({
   },
 
   welcomeBadge: {
-    color: "#2878D0",
+    color: "#167D8D",
     fontSize: 10,
     fontWeight: "bold",
     letterSpacing: 1.5,
@@ -360,26 +431,74 @@ const styles = StyleSheet.create({
   welcomeTitle: {
     fontSize: 27,
     fontWeight: "bold",
-    color: "#172D50",
+    color: "#102A43",
     lineHeight: 35,
   },
 
   welcomeDescription: {
     fontSize: 13,
-    color: "#71809A",
+    color: "#627D98",
     marginTop: 10,
     lineHeight: 21,
+  },
+
+  callCard: {
+    marginHorizontal: 20,
+    padding: 17,
+    backgroundColor: "#D64550",
+    borderRadius: 18,
+    flexDirection: "row",
+    alignItems: "center",
+    elevation: 4,
+    shadowColor: "#D64550",
+    shadowOffset: { width: 0, height: 4 },
+    shadowOpacity: 0.25,
+    shadowRadius: 8,
+  },
+
+  callIcon: {
+    width: 52,
+    height: 52,
+    backgroundColor: "#FFFFFF",
+    borderRadius: 15,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+
+  callText: {
+    flex: 1,
+    marginLeft: 13,
+  },
+
+  callTitle: {
+    fontSize: 18,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+  },
+
+  callDescription: {
+    fontSize: 12,
+    color: "#FFFFFF",
+    marginTop: 4,
+    lineHeight: 17,
+  },
+
+  callArrow: {
+    fontSize: 24,
+    fontWeight: "bold",
+    color: "#FFFFFF",
+    marginLeft: 8,
   },
 
   locationCard: {
     marginHorizontal: 20,
     padding: 17,
-    backgroundColor: "#E4EEFF",
+    backgroundColor: "#DDF1F0",
     borderRadius: 18,
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#D4E3FA",
+    borderColor: "#C8E1E0",
   },
 
   locationIcon: {
@@ -399,20 +518,22 @@ const styles = StyleSheet.create({
   locationTitle: {
     fontSize: 15,
     fontWeight: "bold",
-    color: "#173B70",
+    color: "#102A43",
   },
 
+  // পরিবর্তন: গাঢ় রং
   locationDescription: {
     fontSize: 11,
-    color: "#637895",
+    color: "#486581",
     marginTop: 6,
     lineHeight: 17,
   },
 
+  // পরিবর্তন: বাটন এখন টিল (প্রাইমারি অ্যাকসেন্টের সাথে মিল)
   locationAction: {
     width: 34,
     height: 34,
-    backgroundColor: "#2878D0",
+    backgroundColor: "#167D8D",
     borderRadius: 11,
     justifyContent: "center",
     alignItems: "center",
@@ -432,12 +553,12 @@ const styles = StyleSheet.create({
   sectionTitle: {
     fontSize: 20,
     fontWeight: "bold",
-    color: "#172D50",
+    color: "#102A43",
   },
 
   sectionDescription: {
     fontSize: 13,
-    color: "#71809A",
+    color: "#627D98",
     marginTop: 6,
     marginBottom: 15,
   },
@@ -451,17 +572,16 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     borderWidth: 1,
-    borderColor: "#E8EEF6",
+    borderColor: "#E0E9E9",
     elevation: 3,
-    shadowColor: "#173B70",
+    shadowColor: "#102A43",
     shadowOffset: { width: 0, height: 3 },
     shadowOpacity: 0.07,
     shadowRadius: 8,
   },
 
+  // রং (border/background) এখন সার্ভিস অনুযায়ী ডাইনামিকভাবে বসে
   selectedCard: {
-    borderColor: "#2878D0",
-    backgroundColor: "#F5F9FF",
     borderWidth: 1.5,
   },
 
@@ -485,12 +605,13 @@ const styles = StyleSheet.create({
   serviceName: {
     fontSize: 16,
     fontWeight: "bold",
-    color: "#173B70",
+    color: "#102A43",
   },
 
+  // পরিবর্তন: গাঢ় রং
   serviceDescription: {
     fontSize: 12,
-    color: "#71809A",
+    color: "#486581",
     marginTop: 5,
     lineHeight: 18,
   },
@@ -499,14 +620,14 @@ const styles = StyleSheet.create({
     width: 32,
     height: 32,
     borderRadius: 11,
-    backgroundColor: "#EAF2FF",
+    backgroundColor: "#DDF1F0",
     justifyContent: "center",
     alignItems: "center",
   },
 
   serviceArrow: {
     fontSize: 25,
-    color: "#2878D0",
+    color: "#167D8D",
     fontWeight: "bold",
   },
 
@@ -537,14 +658,14 @@ const styles = StyleSheet.create({
 
   noticeDescription: {
     fontSize: 11,
-    color: "#987544",
+    color: "#7A5A1E",
     lineHeight: 18,
     marginTop: 5,
   },
 
   footer: {
     textAlign: "center",
-    color: "#9AA7B8",
+    color: "#627D98",
     fontSize: 11,
     marginTop: 25,
     marginBottom: 25,
